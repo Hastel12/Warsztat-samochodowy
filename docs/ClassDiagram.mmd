@@ -1,0 +1,225 @@
+classDiagram
+    %% ==================== WZORZEC STATE (KONTEKST I STANY) ====================
+    class RepairOrder {
+        -string id
+        -string orderNumber
+        -Customer customer
+        -Vehicle vehicle
+        -string issueDescription
+        -OrderState currentState
+        -Diagnosis diagnosis
+        -Quote quote
+        -PartRequest partRequest
+        -StatusHistoryEntry[] history
+        -Date createdAt
+        -Date pickedUpAt
+        +setState(OrderState newState, User changedBy) void
+        +saveDiagnosis(DiagnosisData data, User mechanic) void
+        +sendQuote(QuoteData data, NotificationService notifier, User officeWorker) Promise~void~
+        +approveQuote(User officeWorker) void
+        +rejectQuote(User officeWorker) void
+        +requestParts(PartItem[] items, User mechanic) void
+        +issueParts(Warehouse warehouse, User warehouseman) void
+        +orderMissingParts(SupplierOrderData data, User warehouseman) void
+        +startRepair(User mechanic) void
+        +completeRepair(User mechanic) void
+        +notifyReadyForPickup(NotificationService notifier, User officeWorker) Promise~void~
+        +registerPickup(User officeWorker) void
+        +isEditable() boolean
+    }
+
+    class OrderState {
+        <<abstract>>
+        #RepairOrder order
+        +string name
+        +saveDiagnosis(data, user) void
+        +sendQuote(data, notifier, user) Promise~void~
+        +approveQuote(user) void
+        +rejectQuote(user) void
+        +requestParts(items, user) void
+        +issueParts(warehouse, user) void
+        +orderMissingParts(data, user) void
+        +startRepair(user) void
+        +completeRepair(user) void
+        +notifyReadyForPickup(notifier, user) Promise~void~
+        +registerPickup(user) void
+        +isEditable() boolean
+    }
+
+    class AcceptedState {
+        +string name = "Przyjęte"
+        +saveDiagnosis(data, user) void
+    }
+    class DiagnosedState {
+        +string name = "Zdiagnozowane"
+        +sendQuote(data, notifier, user) Promise~void~
+    }
+    class QuoteSentState {
+        +string name = "Wycena wysłana"
+        +approveQuote(user) void
+        +rejectQuote(user) void
+    }
+    class ApprovedState {
+        +string name = "Zaakceptowane"
+        +requestParts(items, user) void
+        +issueParts(warehouse, user) void
+        +orderMissingParts(data, user) void
+    }
+    class WaitingForPartsState {
+        +string name = "Oczekuje na części"
+        +issueParts(warehouse, user) void
+        +orderMissingParts(data, user) void
+    }
+    class InRepairState {
+        +string name = "W naprawie"
+        +completeRepair(user) void
+    }
+    class RepairCompletedState {
+        +string name = "Naprawa wykonana"
+        +notifyReadyForPickup(notifier, user) Promise~void~
+    }
+    class ReadyForPickupState {
+        +string name = "Gotowe do odbioru"
+        +registerPickup(user) void
+    }
+    class CancelledState {
+        +string name = "Anulowane"
+        +registerPickup(user) void
+        +isEditable() boolean
+    }
+    class CompletedState {
+        +string name = "Zakończone"
+        +isEditable() boolean
+    }
+
+    RepairOrder o-- OrderState : deleguje zachowanie
+    OrderState <|-- AcceptedState
+    OrderState <|-- DiagnosedState
+    OrderState <|-- QuoteSentState
+    OrderState <|-- ApprovedState
+    OrderState <|-- WaitingForPartsState
+    OrderState <|-- InRepairState
+    OrderState <|-- RepairCompletedState
+    OrderState <|-- ReadyForPickupState
+    OrderState <|-- CancelledState
+    OrderState <|-- CompletedState
+
+    %% ==================== ENCJE DOMENOWE I AUDYT ====================
+    class Customer {
+        -string id
+        -string name
+        -string phone
+        -string email
+        -boolean contactConsent
+        +hasValidContact() boolean
+        +anonymize() void
+    }
+
+    class Vehicle {
+        -string vin
+        -string registrationNumber
+        -string brand
+        -string model
+        -number productionYear
+    }
+
+    class Diagnosis {
+        -string faultsDescription
+        -PartItem[] requiredParts
+        -number estimatedHours
+        -Date diagnosedAt
+    }
+
+    class Quote {
+        -number partsCost
+        -number laborCost
+        -number totalCost
+        -Date sentAt
+        -Date decisionAt
+        +calculateTotal() number
+    }
+
+    class StatusHistoryEntry {
+        -string fromStatus
+        -string toStatus
+        -Date timestamp
+        -User changedBy
+    }
+
+    RepairOrder --> Customer
+    RepairOrder --> Vehicle
+    RepairOrder *-- Diagnosis
+    RepairOrder *-- Quote
+    RepairOrder *-- StatusHistoryEntry
+
+    %% ==================== MAGAZYN I CZĘŚCI ====================
+    class PartRequest {
+        -string id
+        -PartItem[] items
+        -boolean isIssued
+        -Date issuedAt
+    }
+
+    class PartItem {
+        -PartCatalogItem part
+        -number quantity
+        +validate() boolean
+    }
+
+    class PartCatalogItem {
+        -string id
+        -string sku
+        -string name
+        -number stockQuantity
+        -number unitPrice
+    }
+
+    class Warehouse {
+        +checkAvailability(PartItem[] items) AvailabilityReport
+        +issueParts(PartItem[] items) void
+        +receiveDelivery(SupplierOrder order, PartItem[] deliveredItems) void
+    }
+
+    class SupplierOrder {
+        -string id
+        -string supplierName
+        -Date orderDate
+        -Date expectedDeliveryDate
+        -string status
+        -PartItem[] orderedItems
+    }
+
+    RepairOrder *-- PartRequest
+    PartRequest *-- PartItem
+    PartItem --> PartCatalogItem
+    Warehouse ..> PartCatalogItem : aktualizuje stany
+    Warehouse ..> SupplierOrder : obsługuje dostawy
+
+    %% ==================== UŻYTKOWNICY I POWIADOMIENIA ====================
+    class User {
+        -string id
+        -string username
+        -string passwordHash
+        -string role
+        +hasPermission(string action) boolean
+    }
+
+    class NotificationService {
+        -SmsGateway smsGateway
+        -EmailService emailService
+        +sendMessage(Customer customer, string content) Promise~boolean~
+        -retryWithBackoff(Function fn, number maxRetries) Promise~boolean~
+    }
+
+    class SmsGateway {
+        +sendSms(string phone, string message) Promise~void~
+    }
+
+    class EmailService {
+        +sendEmail(string email, string subject, string body) Promise~void~
+    }
+
+    NotificationService --> SmsGateway
+    NotificationService --> EmailService
+    RepairOrder ..> NotificationService : używa w stanach
+    RepairOrder ..> User : weryfikuje uprawnienia / loguje
