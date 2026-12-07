@@ -1,0 +1,3 @@
+Do tego projektu wybrany został wzorzec **Stan (State)**, ponieważ cykl życia zlecenia warsztatowego opiera się na ściśle zdefiniowanym ciągu statusów (od „Przyjęte” aż po „Zakończone” lub „Anulowane”), które bezpośrednio determinują, jakie operacje są w danym momencie dozwolone
+. Zamiast rozbudowywać główną klasę zlecenia o dziesiątki zagnieżdżonych instrukcji warunkowych (if/else lub switch), logika każdego etapu procesu (np. blokada edycji po anulowaniu czy możliwość wydania części dopiero po akceptacji wyceny) może zostać odizolowana w osobnej, przejrzystej klasie
+. Takie podejście gwarantuje spójność przejść między stanami oraz ułatwia rozbudowę systemu.
